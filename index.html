@@ -408,6 +408,7 @@ function drawRam(p,o){
     case'proud':hd=-10;break;
     default:hd=Math.sin(t*1.3)*3;
   }
+  const mo=o.mouth||0;if(mo){hd=hd*(1-mo*.7)-14*mo;hc-=10*mo;}
   const H=[J[0]+L(20,34,p),J[1]-L(27,34,p)],cw=L(14,17,p),ch=L(12.5,14.5,p);
   const Mx=H[0]+L(10,17,p),My=H[1]+L(5,10,p),mw=L(9.5,14,p),mh=L(7.5,9,p),mr=L(18,30,p);
   const NX=J[0]+L(9,15,p),NY=J[1]-L(10,16,p);
@@ -418,7 +419,8 @@ function drawRam(p,o){
   const head=`<ellipse cx="${f1(H[0])}" cy="${f1(H[1])}" rx="${f1(cw)}" ry="${f1(ch)}" fill="${FC}"/><ellipse cx="${f1(Mx)}" cy="${f1(My)}" rx="${f1(mw)}" ry="${f1(mh)}" transform="rotate(${f1(mr)} ${f1(Mx)} ${f1(My)})" fill="${FC}"/>`;
   const tipA=mr*Math.PI/180,TX=Mx+Math.cos(tipA)*mw*.78,TY=My+Math.sin(tipA)*mw*.78;
   const dark=lum(B.face)<.35,line=dark?'#d9ccb6':'#3a2a22';
-  const nose=`<ellipse cx="${f1(TX-1.5)}" cy="${f1(TY-2.5)}" rx="1.8" ry="1.2" fill="${dark?'#111':'#5a3c30'}"/><path d="M${f1(TX-3)} ${f1(TY+2.5)} q-2.5 2.2 -6 1" stroke="${line}" stroke-width="1.3" fill="none" stroke-linecap="round" opacity=".8"/>`;
+  const nose=`<ellipse cx="${f1(TX-1.5)}" cy="${f1(TY-2.5)}" rx="1.8" ry="1.2" fill="${dark?'#111':'#5a3c30'}"/><path d="M${f1(TX-3)} ${f1(TY+2.5)} q-2.5 2.2 -6 1" stroke="${line}" stroke-width="1.3" fill="none" stroke-linecap="round" opacity=".8"/>`
+    +(mo>.05?`<ellipse cx="${f1(TX-6)}" cy="${f1(TY+3.8)}" rx="${f1(L(3,4,p))}" ry="${f1(L(2.6,3.4,p)*mo)}" fill="#3a1a16"/><ellipse cx="${f1(TX-6)}" cy="${f1(TY+3.8+L(1.2,1.6,p)*mo)}" rx="${f1(L(1.8,2.4,p))}" ry="${f1(L(1,1.4,p)*mo)}" fill="#c96b6b"/>`:'');
   let fl='';const tr=L(6.5,5.5,p)*(.6+.5*wf);for(let i=0;i<3;i++)fl+=`<circle cx="${f1(H[0]-7+i*5)}" cy="${f1(H[1]-ch*.78-(i%2)*1.5)}" r="${f1(tr)}"/>`;
   fl=`<g fill="${W}">${fl}</g>`;
   const hp=clamp((p-.2)/.8);let horn='';
@@ -558,7 +560,7 @@ const achReady=()=>ACH.some(a=>a.v()>=a.goal&&!S.ach[a.id]);
 
 // ================= ИНТЕРФЕЙС: ОБЩЕЕ =================
 let tab='home',sel=null,shopSel=null,modal=null;
-const jumps=new Map();
+const jumps=new Map(),bleats=new Map();
 const cur=()=>S.sheep.find(s=>s.id===sel)||S.sheep[0];
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2400);}
 function confetti(n=40){const cols=['#2f7d4a','#43a165','#f3c25a','#d99a2b','#ffffff','#5b8def','#d94b4b'];for(let i=0;i<n;i++){const e=document.createElement('i');e.className='conf';e.style.left=Math.random()*100+'vw';e.style.background=cols[i%cols.length];e.style.setProperty('--dx',(Math.random()*120-60)+'px');e.style.setProperty('--r',(Math.random()*900-450)+'deg');e.style.animationDelay=Math.random()*.6+'s';e.style.width=(6+Math.random()*6)+'px';document.body.appendChild(e);setTimeout(()=>e.remove(),3600);}}
@@ -709,7 +711,7 @@ let lastOrdSig='';const ordSig=()=>S.orders.map(ordStep).join();
 function drawLive(el,t){
   if(!el._svg){el.innerHTML='<svg class="scene" viewBox="0 0 360 270"><g></g><g></g><g></g></svg>';el._svg=el.firstChild;el._mode='';}
   const[bgL,ramL,topL]=el._svg.children;
-  let p,mode,breed,id,tt=t,jump=0,wool;
+  let p,mode,breed,id,tt=t,jump=0,wool,mouth=0;
   if(el.dataset.live==='pv'){
     breed=el.dataset.breed;const u=(t%10)/10;p=u<.8?ease(u/.8):u<.9?1:1-ease((u-.9)/.1);mode='graze';wool=.45+.5*p;
     const lbl=el.parentElement.querySelector('.pvl');if(lbl){let i=0;STAGES.forEach((x,k)=>{if(p*CFG.growDays>=x.from-.01)i=k;});lbl.textContent=`${STAGES[i].name} · ${Math.round(p*CFG.growDays)} дней`;}
@@ -717,10 +719,11 @@ function drawLive(el,t){
     const sh=S.sheep.find(s=>s.id==el.dataset.live);if(!sh)return;
     id=sh.id;p=P(sh);mode=activity(sh).k;breed=sh.breed;tt=t+id*3.7;wool=sh.wool;
     const j=jumps.get(id);if(j!==undefined){const u=(performance.now()-j)/500;if(u<1)jump=u;else jumps.delete(id);}
+    const bl=bleats.get(id);if(bl){const u=(performance.now()-bl.t)/bl.d;if(u<1)mouth=Math.min(1,Math.sin(Math.PI*u)*1.6)*(.8+.2*Math.sin(u*60));else bleats.delete(id);}
   }
   if(mode!==el._mode){el._mode=mode;bgL.innerHTML=bg(mode);topL.innerHTML=mode==='sleep'?'<rect width="360" height="270" fill="#141a45" opacity=".22" pointer-events="none"/>':'';}
   const ps=poseFor(mode,tt,p);
-  const r=drawRam(p,{breed,pose:ps.pose,t:tt,x:ps.x,y:GY,face:ps.face,jump,seed:id||0,wool});
+  const r=drawRam(p,{breed,pose:ps.pose,t:tt,x:ps.x,y:GY,face:ps.face,jump,seed:id||0,wool,mouth});
   ramL.innerHTML=r.svg+extras(mode,r,tt);
 }
 
@@ -768,59 +771,119 @@ function openDiary(id){
 function openSettings(){
   modal='set';
   showModal(`<h2>Настройки</h2>
+   <div class="setrow"><div><b>Звук</b><small>Блеяние и машинка для стрижки</small></div><button class="sw ${soundOn()?'on':''}" onclick="S.sound=!soundOn();save();this.classList.toggle('on',soundOn());if(soundOn())bleat(.6)"></button></div>
    <div class="setrow"><div><b>Демо-режим</b><small>Ягнёнок вырастает за 1 минуту</small></div><button class="sw ${S.demo?'on':''}" onclick="setDemo(!S.demo);this.classList.toggle('on',S.demo)"></button></div>
    <div class="setrow"><div><b>Перемотать время</b><small>Для показа</small></div><div style="display:flex;gap:6px"><button class="btn sm ghost" onclick="skip(10)">+10 дн.</button><button class="btn sm ghost" onclick="skip(30)">+30</button></div></div>
    <div class="setrow" style="border:0"><div><b>Начать заново</b><small>Удалить всех баранов и заказы</small></div><button class="btn sm ghost" style="color:var(--red)" onclick="resetAll()">Сбросить</button></div>`);
 }
 
 // ================= СТРИЖКА =================
-let SH=null,AC=null,AG=null;
-function buzz(on){
+let SH=null,AC=null,BZ=null;
+const soundOn=()=>S.sound!==false;
+function ac(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC;}
+// звук машинки для стрижки; load=true — когда режет шерсть (ниже и громче)
+function buzz(on,load){
   try{
-    if(on&&!AC){AC=new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),o2=AC.createOscillator(),f=AC.createBiquadFilter();AG=AC.createGain();o.type='sawtooth';o.frequency.value=110;o2.type='square';o2.frequency.value=55;f.type='lowpass';f.frequency.value=700;o.connect(f);o2.connect(f);f.connect(AG);AG.gain.value=0;AG.connect(AC.destination);o.start();o2.start();}
-    if(AG)AG.gain.setTargetAtTime(on?.035:0,AC.currentTime,.04);
+    if(!BZ){if(!on||!soundOn())return;const a=ac(),o=a.createOscillator(),o2=a.createOscillator(),f=a.createBiquadFilter(),g=a.createGain();
+      o.type='sawtooth';o.frequency.value=120;o2.type='square';o2.frequency.value=60;f.type='lowpass';f.frequency.value=900;o.connect(f);o2.connect(f);f.connect(g);g.gain.value=0;g.connect(a.destination);o.start();o2.start();BZ={o,o2,f,g};}
+    const t=AC.currentTime,v=on&&soundOn()?(load?.06:.025):0;
+    BZ.g.gain.setTargetAtTime(v,t,.04);BZ.o.frequency.setTargetAtTime(load?88:120,t,.05);BZ.o2.frequency.setTargetAtTime(load?44:60,t,.05);BZ.f.frequency.setTargetAtTime(load?480:900,t,.05);
   }catch(e){}
+}
+// синтез блеяния: ягнёнок — высокое «ме-е», взрослый — низкое «бэ-э» с дрожанием голоса
+function bleat(p,sad){
+  if(!soundOn())return 0;
+  try{
+    const a=ac(),t0=a.currentTime+.02;
+    const f0=L(560,165,p)*(sad?.85:1)*(.92+Math.random()*.16),dur=L(.55,.9,p)*(sad?1.35:1)*(.85+Math.random()*.3);
+    const src=a.createOscillator();src.type='sawtooth';
+    src.frequency.setValueAtTime(f0*.82,t0);src.frequency.linearRampToValueAtTime(f0*1.06,t0+dur*.22);src.frequency.linearRampToValueAtTime(f0*(sad?.78:.9),t0+dur);
+    const vib=a.createOscillator(),vg=a.createGain();vib.frequency.value=L(7,5,p);vg.gain.value=f0*.025;vib.connect(vg);vg.connect(src.frequency);
+    const amp=a.createGain(),trem=a.createOscillator(),tg=a.createGain();amp.gain.value=.55;trem.frequency.value=L(24,16,p)*(.9+Math.random()*.2);tg.gain.value=.42;trem.connect(tg);tg.connect(amp.gain);
+    const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(300,t0);lp.frequency.exponentialRampToValueAtTime(6000,t0+.11);
+    src.connect(lp);lp.connect(amp);
+    const nb=a.createBuffer(1,Math.ceil(a.sampleRate*(dur+.1)),a.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+    const ns=a.createBufferSource(),nf=a.createBiquadFilter(),ng=a.createGain();ns.buffer=nb;nf.type='bandpass';nf.frequency.value=L(2600,1700,p);nf.Q.value=1.2;ng.gain.value=.12;ns.connect(nf);nf.connect(ng);ng.connect(amp);
+    const out=a.createGain();out.gain.value=0;
+    [[L(950,680,p),4,2.2],[L(1750,1200,p),6,1.3],[L(3000,2450,p),8,.5]].forEach(([fr,q,gn])=>{const bp=a.createBiquadFilter(),g=a.createGain();bp.type='bandpass';bp.frequency.value=fr;bp.Q.value=q;g.gain.value=gn;amp.connect(bp);bp.connect(g);g.connect(out);});
+    const vol=L(.9,1.1,p);
+    out.gain.setValueAtTime(0,t0);out.gain.linearRampToValueAtTime(vol,t0+.05);out.gain.setValueAtTime(vol,t0+dur*.65);out.gain.exponentialRampToValueAtTime(.001,t0+dur);
+    const comp=a.createDynamicsCompressor();out.connect(comp);comp.connect(a.destination);
+    [src,vib,trem,ns].forEach(n=>{n.start(t0);n.stop(t0+dur+.08);});
+    return dur;
+  }catch(e){return 0;}
 }
 function openShear(id){
   const sh=S.sheep.find(s=>s.id===id);if(!sh)return;
   if(!woolReady(sh))return toast(sh.grow<CFG.woolFrom?'Ягнёнка ещё рано стричь — шерсть должна подрасти':`Шерсть отросла на ${Math.round(clamp(sh.wool)*100)}% — пока рано стричь`);
   modal='shear';
-  showModal(`<h2>Стрижка · ${esc(sh.name)}</h2><div class="mut">Водите пальцем по шерсти — машинка её состригёт</div>
-   <div class="shw" id="shw"><svg viewBox="55 80 240 180" id="shsvg"></svg><div class="clip" id="clip">${icon('scissors',24)}</div><div class="glass shint" id="shint">Проведите по барану</div></div>
+  const kgAll=Math.round((1+3.2*P(sh))*BREEDS[sh.breed].kg/85*10)/10;
+  showModal(`<h2>Стрижка · ${esc(sh.name)}</h2><div class="mut">Медленно водите пальцем по шерсти. Каждое место нужно пройти несколько раз — шерсть становится всё короче</div>
+   <div class="shw" id="shw"><svg viewBox="55 80 240 180" id="shsvg"></svg><div class="clip" id="clip">${icon('scissors',22)}</div><div class="glass shint" id="shint">Зажмите и водите по барану</div><div class="glass" id="shkg" style="right:10px;top:10px;padding:6px 11px;font-size:13px;font-weight:800">${icon('cloud',14)} 0.0 из ${kgAll} кг</div></div>
    <div class="row"><b>Подстрижено</b><span class="pct" id="shp" style="font-size:20px">0%</span></div><div class="fbar"><i id="shbar" style="width:0;transition:none;background:linear-gradient(90deg,#8fb5f7,#5b8def)"></i></div>`);
   const p=P(sh),X=175;
   const under=drawRam(p,{breed:sh.breed,pose:'stand',t:0,x:X,y:GY,wool:0});
   const full=drawRam(p,{breed:sh.breed,pose:'stand',t:0,x:X,y:GY,wool:1.1});
   const{rx,ry,cy,cr,k}=full.geo,s=full.s;
-  const tufts=[];const st=cr*.85;
+  const tufts=[];const st=cr*.62;
   for(let y=-ry-cr*.2;y<=ry+cr*.2;y+=st)for(let x=-rx-cr*.2;x<=rx+cr*.2;x+=st){
-    const xx=x+(rnd(tufts.length+7)-.5)*st*.5,yy=y+(rnd(tufts.length+9)-.5)*st*.5;
-    if((xx/(rx+cr*.35))**2+(yy/(ry+cr*.35))**2<=1)tufts.push({x:xx,y:cy+yy,r:cr*(.75+.35*rnd(tufts.length+3)),on:1});
+    const xx=x+(rnd(tufts.length+7)-.5)*st*.6,yy=y+(rnd(tufts.length+9)-.5)*st*.6;
+    if((xx/(rx+cr*.35))**2+(yy/(ry+cr*.35))**2<=1)tufts.push({x:xx,y:cy+yy,r0:cr*(.7+.35*rnd(tufts.length+3)),h:1});
   }
   const svg=$('#shsvg');
-  svg.innerHTML=bg('shed')+under.svg+`<g transform="translate(${X} ${GY}) scale(${s.toFixed(3)})" id="tufts">${tufts.map((t,i)=>`<circle data-i="${i}" cx="${f1(t.x)}" cy="${f1(t.y)}" r="${f1(t.r)}" fill="url(#w-${k})"/>`).join('')}</g><g id="fluff"></g>`;
-  SH={id,sh,tufts,alive:tufts.length,total:tufts.length,X,s,k,down:false,last:null,done:false};
-  const els=svg.querySelectorAll('#tufts circle');els.forEach(c=>SH.tufts[+c.dataset.i].el=c);
+  svg.innerHTML=bg('shed')+under.svg+`<g transform="translate(${X} ${GY}) scale(${s.toFixed(3)})" id="tufts">${tufts.map((t,i)=>`<circle data-i="${i}" cx="${f1(t.x)}" cy="${f1(t.y)}" r="${f1(t.r0)}" fill="url(#w-${k})"/>`).join('')}</g><g id="fluff"></g>`;
+  SH={id,sh,tufts,total:tufts.length,X,s,k,kgAll,down:false,last:null,lastT:0,done:false,said:0,vib:0,load:0};
+  svg.querySelectorAll('#tufts circle').forEach(c=>SH.tufts[+c.dataset.i].el=c);
   const clip=$('#clip'),wrap=$('#shw');
   const toSvg=e=>{const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(svg.getScreenCTM().inverse());};
   const moveClip=e=>{const r=wrap.getBoundingClientRect();clip.style.left=(e.clientX-r.left)+'px';clip.style.top=(e.clientY-r.top)+'px';clip.classList.add('on');};
-  svg.onpointerdown=e=>{e.preventDefault();svg.setPointerCapture(e.pointerId);SH.down=true;SH.last=toSvg(e);moveClip(e);clip.classList.add('cut');buzz(true);cutAt(SH.last);$('#shint').style.display='none';};
-  svg.onpointermove=e=>{if(!SH)return;moveClip(e);if(!SH.down)return;const q=toSvg(e),l=SH.last,d=Math.hypot(q.x-l.x,q.y-l.y),n=Math.max(1,Math.ceil(d/6));for(let i=1;i<=n;i++)cutAt({x:L(l.x,q.x,i/n),y:L(l.y,q.y,i/n)});SH.last=q;};
+  svg.onpointerdown=e=>{e.preventDefault();svg.setPointerCapture(e.pointerId);SH.down=true;SH.last=toSvg(e);SH.lastT=performance.now();moveClip(e);clip.classList.add('cut');buzz(true,false);$('#shint').style.display='none';};
+  svg.onpointermove=e=>{
+    if(!SH)return;moveClip(e);if(!SH.down||SH.done)return;
+    const now=performance.now(),dt=Math.min(.05,(now-SH.lastT)/1000);SH.lastT=now;
+    const q=toSvg(e),l=SH.last,d=Math.hypot(q.x-l.x,q.y-l.y),n=Math.max(1,Math.ceil(d/4));
+    const moving=d>.6?1:.2; // стоять на месте почти бесполезно — надо водить
+    let hit=0;for(let i=1;i<=n;i++)hit+=cutAt({x:L(l.x,q.x,i/n),y:L(l.y,q.y,i/n)},dt/n*moving);
+    SH.last=q;shearTick(hit>0);
+  };
   svg.onpointerup=svg.onpointercancel=()=>{if(!SH)return;SH.down=false;clip.classList.remove('cut');buzz(false);};
   svg.onpointerleave=()=>{clip.classList.remove('on');};
 }
-function cutAt(q){
-  if(!SH||SH.done)return;
-  const lx=(q.x-SH.X)/SH.s,ly=(q.y-GY)/SH.s,R=17/SH.s;let cut=0;
-  for(const t of SH.tufts){if(!t.on)continue;if(Math.hypot(t.x-lx,t.y-ly)<R+t.r*.4){t.on=0;t.el.remove();SH.alive--;cut++;
-    if(Math.random()<.6){const c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('cx',f1(SH.X+t.x*SH.s));c.setAttribute('cy',f1(GY+t.y*SH.s));c.setAttribute('r',f1(t.r*SH.s*.7));c.setAttribute('fill',`url(#w-${SH.k})`);c.setAttribute('class','fluff');c.style.setProperty('--dx',(Math.random()*60-30)+'px');$('#fluff').appendChild(c);setTimeout(()=>c.remove(),1200);}}}
-  if(cut){const pr=1-SH.alive/SH.total;$('#shp').textContent=Math.floor(pr*100)+'%';$('#shbar').style.width=pr*100+'%';if(navigator.vibrate)navigator.vibrate(8);if(pr>=.9)finishShear();}
+// dmg за секунду контакта: 1/CUT_RATE сек под машинкой, чтобы клочок состригся полностью
+const CUT_RATE=1.6,CLIP_R=11;
+function cutAt(q,dt){
+  if(!SH||SH.done)return 0;
+  const lx=(q.x-SH.X)/SH.s,ly=(q.y-GY)/SH.s,R=CLIP_R/SH.s;let hit=0;
+  for(const t of SH.tufts){
+    if(t.h<=0)continue;const d=Math.hypot(t.x-lx,t.y-ly),reach=R+t.r0*.3;if(d>=reach)continue;
+    hit++;t.h-=dt*CUT_RATE*(1-.5*d/reach);
+    if(t.h<=0){t.h=0;t.el.remove();spawnFluff(t,.8);}
+    else{t.el.setAttribute('r',f1(t.r0*(.35+.65*t.h)));if(Math.random()<.05)spawnFluff(t,.4);}
+  }
+  return hit;
+}
+function spawnFluff(t,sz){
+  const fl=$('#fluff');if(!fl||fl.childElementCount>60)return;
+  const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  c.setAttribute('cx',f1(SH.X+t.x*SH.s+(Math.random()-.5)*6));c.setAttribute('cy',f1(GY+t.y*SH.s));c.setAttribute('r',f1(t.r0*SH.s*sz*(.6+Math.random()*.5)));
+  c.setAttribute('fill',`url(#w-${SH.k})`);c.setAttribute('class','fluff');c.style.setProperty('--dx',(Math.random()*70-35)+'px');fl.appendChild(c);setTimeout(()=>c.remove(),1200);
+}
+const SHEAR_SAY=[[.25,'Хорошее начало!'],[.5,'Половина готова!'],[.75,'Ещё немного!'],[.9,'Почти всё!']];
+function shearTick(hit){
+  const z=SH;let sum=0;for(const t of z.tufts)sum+=1-t.h;const pr=sum/z.total;
+  $('#shp').textContent=Math.floor(pr*100)+'%';$('#shbar').style.width=pr*100+'%';
+  $('#shkg').innerHTML=`${icon('cloud',14)} ${(z.kgAll*pr).toFixed(1)} из ${z.kgAll} кг`;
+  if(hit!==z.load){z.load=hit;buzz(true,hit);}
+  const now=performance.now();if(hit&&navigator.vibrate&&now-z.vib>90){z.vib=now;navigator.vibrate(6);}
+  const say=SHEAR_SAY.find(([v],i)=>pr>=v&&z.said<=i);
+  if(say){z.said=SHEAR_SAY.indexOf(say)+1;const h=$('#shint');h.textContent=say[1];h.style.display='block';clearTimeout(z.ht);z.ht=setTimeout(()=>{if(h)h.style.display='none';},1400);}
+  if(pr>=.96)finishShear();
 }
 function finishShear(){
   const z=SH;z.done=true;buzz(false);
-  z.tufts.forEach(t=>{if(t.on&&t.el){t.el.style.transition='opacity .4s';t.el.style.opacity=0;}});
+  z.tufts.forEach(t=>{if(t.h>0&&t.el){t.el.style.transition='opacity .4s';t.el.style.opacity=0;}});
   $('#shp').textContent='100%';$('#shbar').style.width='100%';
-  const sh=z.sh,kg=Math.round((1+3.2*P(sh))*BREEDS[sh.breed].kg/85*10)/10;
+  const sh=z.sh,kg=z.kgAll;bleat(P(sh));
   sh.wool=0;S.stats.shears++;addLog(sh,'scissors',`Подстрижен: ${kg} кг шерсти`);save();checkAch();
   confetti(40);
   setTimeout(()=>{if(modal!=='shear')return;
@@ -918,9 +981,11 @@ function pet(id,e){
   const sh=S.sheep.find(s=>s.id===id);if(!sh)return;
   const el=e.currentTarget,r=el.getBoundingClientRect();
   jumps.set(id,performance.now());
-  const b=document.createElement('span');b.className='say';b.textContent=SAYS[Math.floor(Math.random()*SAYS.length)];
-  b.style.left=Math.max(6,Math.min(r.width-110,e.clientX-r.left-40))+'px';b.style.top=Math.max(6,e.clientY-r.top-54)+'px';
-  el.appendChild(b);setTimeout(()=>b.remove(),1250);
+  const dur=bleat(P(sh),sh.feed<=0&&!isAdult(sh));
+  bleats.set(id,{t:performance.now(),d:(dur||.7)*1000});
+  if(!dur){const b=document.createElement('span');b.className='say';b.textContent=SAYS[Math.floor(Math.random()*SAYS.length)];
+    b.style.left=Math.max(6,Math.min(r.width-110,e.clientX-r.left-40))+'px';b.style.top=Math.max(6,e.clientY-r.top-54)+'px';
+    el.appendChild(b);setTimeout(()=>b.remove(),1250);}
   fx(id,'❤️',3,true);
   sh.pets=(sh.pets||0)+1;S.stats.pets++;
   if(sh.pets%CFG.petBonusEvery===0){S.money+=CFG.petBonus;toast(`${sh.name} счастлив! +${fmt(CFG.petBonus)}`);}
