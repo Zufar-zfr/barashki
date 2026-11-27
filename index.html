@@ -240,6 +240,30 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,#7d847b 50%),l
 .empty{text-align:center;padding:50px 24px;color:var(--mut)}
 .empty .ei{width:72px;height:72px;border-radius:24px;background:var(--card);display:grid;place-items:center;margin:0 auto 14px;box-shadow:0 0 0 1px var(--line);color:var(--mut)}
 .empty h2{color:var(--ink);font-size:19px;margin:0 0 6px}
+.stories{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:none}
+.stories::-webkit-scrollbar{display:none}
+.st{flex:none;border:0;background:none;padding:0;width:66px;display:flex;flex-direction:column;align-items:center;gap:5px}
+.st .rg{width:64px;height:64px;border-radius:50%;padding:3px;background:conic-gradient(from 200deg,#f3c25a,#d99a2b,#2f7d4a,#43a165,#f3c25a)}
+.st.seen .rg{background:#d6cfbf}
+.st .rg div{width:100%;height:100%;border-radius:50%;overflow:hidden;border:2.5px solid var(--bg);background:#cfe9f5}
+.st .rg svg{width:100%;height:100%;display:block}
+.st span{font-size:11.5px;font-weight:700;max-width:66px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sv{position:fixed;inset:0;z-index:45;background:#0d130f;display:flex;justify-content:center;touch-action:none;animation:fade .2s}
+.sv .in{position:relative;width:100%;max-width:480px;height:100%;display:flex;flex-direction:column;overflow:hidden}
+.sv .bars{display:flex;gap:4px;padding:calc(10px + env(safe-area-inset-top)) 10px 8px;position:relative;z-index:2}
+.sv .bars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden}.sv .bars i b{display:block;height:100%;width:0;background:#fff}
+.sv .hd{display:flex;align-items:center;gap:10px;padding:0 12px;color:#fff;position:relative;z-index:2}
+.sv .hd .av2{width:36px;height:36px;border-radius:50%;background:linear-gradient(145deg,#3f9a5c,#1d5733);display:grid;place-items:center;overflow:hidden}
+.sv .hd small{display:block;opacity:.65;font-size:12px}
+.sv .hd button{margin-left:auto;border:0;background:none;color:#fff;width:40px;height:40px;display:grid;place-items:center}
+.sv .pic{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.sv .pic svg{width:100%;display:block;animation:kb 6s ease-out forwards}
+@keyframes kb{from{transform:scale(1.12)}to{transform:scale(1)}}
+.sv .cap{position:absolute;left:0;right:0;bottom:0;padding:60px 18px calc(84px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.75) 45%);color:#fff;font-size:19px;font-weight:700;line-height:1.35;z-index:1}
+.sv .cap .tg{display:inline-block;background:var(--gold2);color:#3b2a06;border-radius:8px;padding:3px 9px;font-size:12px;font-weight:800;margin-bottom:10px}
+.sv .act2{position:absolute;left:0;right:0;bottom:0;display:flex;gap:10px;padding:12px 16px calc(16px + env(safe-area-inset-bottom));z-index:2}
+.sv .act2 button{flex:1;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;border-radius:22px;padding:12px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}
+.sv .act2 button.on{background:#d94b4b;border-color:#d94b4b}
 .gcard{display:flex;flex-direction:column;background:var(--card);border-radius:24px;overflow:hidden;margin-bottom:12px;box-shadow:0 0 0 1px var(--line),0 8px 24px -18px rgba(28,42,33,.4)}
 .gcard>svg{display:block;width:100%}
 .gcard .bd{padding:14px 16px 16px}
@@ -302,7 +326,8 @@ const ACH=[
   {id:'feed',ic:'feed',name:'Заботливый фермер',desc:'Купите корм 5 раз',goal:5,v:()=>S.stats.feeds,rw:500},
   {id:'shear',ic:'scissors',name:'Стригаль',desc:'Подстригите барана',goal:1,v:()=>S.stats.shears,rw:500},
   {id:'order',ic:'truck',name:'Вырастил!',desc:'Оформите получение барана',goal:1,v:()=>S.stats.orders,rw:1000},
-  {id:'flock',ic:'barn',name:'Своя отара',desc:'Держите 3 барана одновременно',goal:3,v:()=>Math.max(S.stats.flock||0,S.sheep.length),rw:1500}
+  {id:'flock',ic:'barn',name:'Своя отара',desc:'Держите 3 барана одновременно',goal:3,v:()=>Math.max(S.stats.flock||0,S.sheep.length),rw:1500},
+  {id:'vacc',ic:'syringe',name:'Помощник ветврача',desc:'Помогите сделать 3 прививки',goal:3,v:()=>S.stats.vacc||0,rw:500}
 ];
 
 // ================= ИКОНКИ =================
@@ -554,6 +579,7 @@ function advance(days,quiet){
     sh.feed-=fed;sh.grow=Math.min(CFG.growDays,sh.grow+fed);
     if(sh.grow>CFG.woolFrom){const w0=sh.wool;sh.wool=Math.min(1.15,sh.wool+fed/CFG.woolDays);if(w0<1&&sh.wool>=1){addLog(sh,'scissors','Шерсть отросла — пора стричь');if(!quiet)banner('scissors',`${sh.name}: пора стричь!`,'Шерсть отросла — подстригите барана');}}
     if(had&&sh.feed<=0){addLog(sh,'feed','Корм закончился');if(!quiet)banner('feed',`${sh.name} проголодался`,'Купите корм, чтобы рост продолжился');}
+    VACC.forEach((v,j)=>{if(sh.grow>=v.d&&!(sh.vacc||{})[j]&&!(sh.vdue||{})[j]){(sh.vdue=sh.vdue||{})[j]=1;addLog(sh,'syringe',`Пора делать прививку: ${v.name}`);if(!quiet)banner('syringe',`${sh.name}: пора делать прививку`,v.name);}});
     const i=stageIdx(sh);if(i>sh.st){sh.st=i;addLog(sh,STAGE_IC[i],i===3?'Вырос во взрослого барана!':`Новый этап: ${STAGES[i].name}`);if(!quiet)onStage(sh,i);}
   }
 }
@@ -592,12 +618,13 @@ $('#giftb').innerHTML=icon('gift')+'<span class="dot" id="gdot"></span>';
 $('#setb').innerHTML=icon('sliders');
 IC.game='<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4M15.5 11.5h.01M18 13.8h.01"/>';
 IC.play='<path d="M8 5.5v13l10-6.5z"/>';
+IC.syringe='<path d="M18 2.5l3.5 3.5M16.5 4l3.5 3.5M18.2 5.8 8 16l-3-3L15.2 2.8M10.5 7.5l2 2M8 10l2 2M5 19l2-2M3 21l2-2"/>';
 const TABS=[['home','home','Ферма'],['games','game','Игры'],['shop','bag','Магазин'],['orders','box','Заказы'],['ach','trophy','Награды']];
 $('#tabs').innerHTML=TABS.map(([id,ic,n])=>`<button data-tab="${id}" onclick="setTab('${id}')">${icon(ic,24)}${n}<span class="dot" id="tdot-${id}" style="display:none"></span></button>`).join('');
 
 // ================= ФЕРМА =================
 function viewHome(){
-  if(!S.sheep.length)return `<div class="hero"><div class="stage" style="border-radius:0;box-shadow:none"><div class="sc" data-live="pv" data-breed="edil"></div><div class="pvl glass"></div></div>
+  if(!S.sheep.length)return `${storiesRow()}<div class="hero"><div class="stage" style="border-radius:0;box-shadow:none"><div class="sc" data-live="pv" data-breed="edil"></div><div class="pvl glass"></div></div>
     <div class="in"><div class="eyebrow">Цифровая ферма</div><h1>Вырастите своего барана</h1><div class="mut">Настоящий баран на настоящей ферме. Вы следите за ним в приложении, а когда он вырастет — мы его доставим.</div>
     <div class="steps">
       <div class="step"><span class="n">${icon('bag')}</span><div><b>Купите ягнёнка</b><small>Выберите породу и дайте имя</small></div></div>
@@ -607,7 +634,7 @@ function viewHome(){
   const sh=cur();sel=sh.id;
   const adult=isAdult(sh),b=BREEDS[sh.breed];
   const logs=(sh.log||[]).slice(0,3);
-  return `<div class="strip">${S.sheep.map(s=>`<button class="av ${s.id===sh.id?'on':''}" onclick="sel=${s.id};render()"><div class="ring" data-mini="${s.id}">${miniSVG(P(s),s.breed,s.wool)}</div><i data-dot="${s.id}"></i><span>${esc(s.name)}</span></button>`).join('')}
+  return `${storiesRow()}<div class="strip">${S.sheep.map(s=>`<button class="av ${s.id===sh.id?'on':''}" onclick="sel=${s.id};render()"><div class="ring" data-mini="${s.id}">${miniSVG(P(s),s.breed,s.wool)}</div><i data-dot="${s.id}"></i><span>${esc(s.name)}</span></button>`).join('')}
      <button class="av add" onclick="setTab('shop')"><div class="ring">${icon('plus',26)}</div><span class="mut">Купить</span></button></div>
    <div class="stage"><div class="sc" data-live="${sh.id}" onclick="pet(${sh.id},event)"></div>
      <div class="glass tag" onclick="event.stopPropagation();openPassport(${sh.id})"><b>${esc(sh.name)}</b><small>${b.name}</small><span class="ptag">${icon('card',13)}${passFmt(sh.pass.no)}</span></div>
@@ -619,6 +646,7 @@ function viewHome(){
      <button class="act" onclick="openDiary(${sh.id})"><span class="ic">${icon('book')}</span>Дневник</button>
      <button class="act ${adult?'gold':'off'}" onclick="tryOrder(${sh.id})"><span class="ic">${icon(adult?'truck':'lock')}</span>${adult?'Получить':'Выдача'}</button>
    </div>
+   <div id="hs-vacc" data-v=""></div>
    ${adult?`<div class="card" style="background:linear-gradient(135deg,#fff7df,#fbe9b8)"><div class="row"><div><div class="eyebrow" style="color:#9a6b12">Готов к выдаче</div><div class="ttl" style="margin-top:4px">${esc(sh.name)} вырос!</div></div><span class="pct" style="color:#b9821c">${kgOf(sh)} кг</span></div><div class="mut" style="margin:6px 0 14px;font-size:14px">Оформите доставку или самовывоз — фермер подготовит барана к нужной дате.</div><button class="btn gold w" onclick="openOrder(${sh.id})">${icon('truck')}Оформить получение</button></div>`:''}
    <div class="card">
      <div class="row"><div><div class="eyebrow">Этап роста</div><div class="ttl" style="margin-top:4px" id="hs-stage"></div></div><div class="pct" id="hs-pct"></div></div>
@@ -662,6 +690,9 @@ function updHome(){
     $('#hs-fbarw').classList.toggle('low',sh.feed<10);
     document.querySelectorAll('.pack').forEach(bt=>bt.disabled=S.money<+bt.dataset.price);
   }
+  const vj=vaccDue(sh),hv=$('#hs-vacc');
+  if(hv&&hv.dataset.v!==String(vj)){hv.dataset.v=String(vj);hv.innerHTML=vj<0?'':`<div class="card" style="background:linear-gradient(135deg,#fdecea,#fbe0de)"><div class="row"><span class="fi" style="width:48px;height:48px;border-radius:15px;background:#d94b4b;color:#fff;display:grid;place-items:center;flex:none">${icon('syringe',24)}</span><div style="flex:1"><div class="eyebrow" style="color:#b43b3b">Ветеринар пришёл</div><b>Прививка: ${VACC[vj].name}</b></div></div>
+    <button class="btn w" style="margin-top:12px;background:linear-gradient(180deg,#e25c5c,#c94040);box-shadow:0 10px 20px -10px rgba(217,75,75,.8)" onclick="openVacc(${sh.id})">${icon('heart')}Подержать барашка</button></div>`;}
   const hl=$('#hs-log');if(hl&&+hl.dataset.n!==(sh.log||[]).length){hl.dataset.n=(sh.log||[]).length;hl.innerHTML=(sh.log||[]).slice(0,3).map(logRow).join('');}
 }
 function updMinis(){document.querySelectorAll('[data-mini]').forEach(el=>{const s=S.sheep.find(x=>x.id==el.dataset.mini);if(s)el.innerHTML=miniSVG(P(s),s.breed,s.wool);});}
@@ -775,6 +806,9 @@ function openPassport(id){
      <div class="kv"><span>Владелец с</span><b>${ps.bought}</b></div>
      <div class="kv"><span>Содержится</span><b>${CFG.farmAddr}</b></div>
      <div class="kv"><span>Текущий вес</span><b>${kgOf(sh)} кг</b></div>
+     <div class="eyebrow" style="margin-top:14px">Ветеринарные отметки</div>
+     ${VACC.map((v,j)=>{const done=(sh.vacc||{})[j],due=!done&&sh.grow>=v.d;return`<div class="kv"><span style="display:flex;gap:8px;align-items:center;color:${done?'var(--g)':due?'var(--red)':'var(--mut)'}">${icon(done?'check':'syringe',16)}${v.name}</span><b style="font-size:13px;color:${done?'var(--ink)':due?'var(--red)':'var(--mut)'}">${done?done:due?'нужно сделать':'на '+v.d+'-й день'}</b></div>`;}).join('')}
+     <div class="mut" style="font-size:11px;margin-top:8px">График прививок — пример, утверждается ветврачом фермы</div>
    </div>
    <button class="btn ghost w" style="margin-top:12px" onclick="copyPass('${ps.no}')">${icon('card')}Скопировать номер</button>`);
 }
@@ -1046,6 +1080,102 @@ function claimGift(){
 function setDemo(v){tick();S.demo=v;save();}
 function skip(d){advance(d);save();render();toast(`Время перемотано: +${d} дней`);}
 function resetAll(){if(confirm('Сбросить игру и начать заново?')){S=fresh();save();closeModal();sel=null;setTab('home');}}
+
+// ================= ПРИВИВКИ =================
+// Пример графика (день кормления → прививка). Реальный график утверждает ветврач фермы.
+const VACC=[{d:7,name:'Энтеротоксемия'},{d:20,name:'Оспа овец'},{d:35,name:'Пастереллёз'},{d:50,name:'Ящур'},{d:70,name:'Сибирская язва'},{d:84,name:'Бруцеллёз (анализ крови)'}];
+const vaccDue=sh=>VACC.findIndex((v,j)=>sh.grow>=v.d&&!(sh.vacc||{})[j]);
+let VX=null;
+function openVacc(id){
+  const sh=S.sheep.find(s=>s.id===id),j=sh?vaccDue(sh):-1;if(j<0)return;modal='vacc';
+  showModal(`<h2>Прививка · ${esc(sh.name)}</h2><div class="mut">${VACC[j].name}. Зажмите кнопку и держите, пока ветеринар делает укол — так барашек не будет дёргаться.</div>
+   <div class="stage"><div class="sc" data-live="${id}"></div><div class="glass shint" id="vxt" style="display:block">Барашек немного волнуется…</div></div>
+   <div class="row"><b>Спокойствие</b><span class="pct" id="vxp" style="font-size:20px">0%</span></div><div class="fbar"><i id="vxb" style="width:0;transition:none;background:linear-gradient(90deg,#f19a9a,#d94b4b)"></i></div>
+   <button class="btn w" id="vxbtn" style="user-select:none;-webkit-user-select:none;touch-action:none;padding:20px">${icon('heart')}Держать</button>`);
+  VX={id,j,v:0,hold:false,done:false,lt:0};
+  const b=$('#vxbtn');
+  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture&&b.setPointerCapture(e.pointerId);VX.hold=true;$('#vxt').textContent='Тише-тише… ветеринар работает';if(navigator.vibrate)navigator.vibrate(10);};
+  const up=()=>{if(!VX||VX.done||!VX.hold)return;VX.hold=false;if(VX.v>.05){VX.v=0;$('#vxt').textContent='Барашек дёрнулся! Попробуйте ещё раз';bleat(P(sh),1);jumps.set(id,performance.now());}};
+  b.onpointerup=b.onpointercancel=up;b.oncontextmenu=e=>e.preventDefault();
+  requestAnimationFrame(vaccTick);
+}
+function vaccTick(ts){
+  if(!VX||VX.done||modal!=='vacc'){VX=null;return;}requestAnimationFrame(vaccTick);
+  const dt=VX.lt?Math.min(.05,(ts-VX.lt)/1000):0;VX.lt=ts;
+  if(VX.hold){VX.v=Math.min(1,VX.v+dt/2.6);if(navigator.vibrate&&Math.random()<.03)navigator.vibrate(6);}
+  $('#vxp').textContent=Math.floor(VX.v*100)+'%';$('#vxb').style.width=VX.v*100+'%';
+  if(VX.v>=1){VX.done=true;const sh=S.sheep.find(s=>s.id===VX.id),j=VX.j;(sh.vacc=sh.vacc||{})[j]=gameDate();
+    addLog(sh,'syringe',`Сделана прививка: ${VACC[j].name}`);S.stats.vacc=(S.stats.vacc||0)+1;S.money+=100;save();checkAch();confetti(30);
+    showModal(`<div class="center"><div class="okc" style="background:#d94b4b">${icon('syringe')}</div><div class="eyebrow">Прививка сделана</div><h2 style="margin:6px 0">${VACC[j].name}</h2><div class="mut">${esc(sh.name)} молодец, даже не пискнул. Отметка внесена в паспорт.</div></div>
+      <div class="note" style="justify-content:center">${icon('tenge')}<b>+${fmt(100)} за помощь ветеринару</b></div>
+      <button class="btn w" style="margin-top:14px" onclick="closeModal();render()">Отлично</button>`);}
+}
+
+// ================= ИСТОРИИ ОТ ФЕРМЕРА =================
+// В MVP — иллюстрации. В рабочей версии сюда подставляются фото/видео, которые загружает фермер (поле img / video).
+const R=(p,breed,x,pose='stand',face=1,wool)=>({p,breed,x,pose,face,wool});
+const STORIES=[
+  {id:'morning',title:'Утро',time:'2 ч назад',slides:[
+    {scene:'graze',rams:[R(.9,'edil',95,'graze',-1),R(.7,'merino',200),R(1,'hissar',290,'stand',-1)],text:'Доброе утро с фермы! Отару выгнали на пастбище — сегодня солнечно, трава сочная.'},
+    {scene:'graze',rams:[R(.6,'romanov',120,'graze',1),R(.05,'merino',230),R(0,'merino',285,'stand',-1)],text:'Ягнята не отходят от мам ни на шаг.'}]},
+  {id:'shear',title:'Стрижка',time:'вчера',slides:[
+    {scene:'shed',rams:[R(.95,'merino',180,'stand',1,1.15)],text:'Готовимся к стрижке. Шерсть в этом году густая!',tag:'Сезон стрижки'},
+    {scene:'shed',rams:[R(.95,'merino',180,'proud',1,0)],text:'Первый пошёл! Стригаль справляется за 3–4 минуты на барана.'}]},
+  {id:'vet',title:'Ветврач',time:'2 дня назад',slides:[
+    {scene:'eat',rams:[R(.8,'edil',200,'eat')],text:'Плановый осмотр ветеринара: отара здорова. Отметки внесены в паспорта животных.',tag:'Здоровье'}]},
+  {id:'lambs',title:'Ягнята',time:'3 дня назад',slides:[
+    {scene:'graze',rams:[R(0,'merino',110),R(0,'romanov',190,'stand',-1),R(0,'edil',265)],text:'Пополнение на ферме! Новые ягнята скоро появятся в магазине.',tag:'Новости'}]},
+  {id:'night',title:'Вечер',time:'неделю назад',slides:[
+    {scene:'sleep',rams:[R(.9,'hissar',150,'sleep'),R(.5,'merino',260,'sleep')],text:'Отара в загоне. Спокойной ночи!'}]}
+];
+function myStories(){ // личная история о каждом барашке, обновляется каждый игровой день
+  return S.sheep.map(sh=>{const a=activity(sh),p=P(sh),st=STAGES[stageIdx(sh)];
+    return{id:'my'+sh.id+'_'+Math.floor(S.t),mine:sh.id,title:sh.name,time:'сегодня',slides:[
+      {scene:a.k,rams:[R(p,sh.breed,190,poseFor(a.k,0,p).pose,1,sh.wool)],tag:'Ваш барашек',text:`${sh.name} сейчас: ${a.label.toLowerCase()}. ${st.name}, ${kgOf(sh)} кг, ${Math.floor(sh.grow)} дн.`},
+      {scene:woolReady(sh)?'shed':'graze',rams:[R(p,sh.breed,190,woolReady(sh)?'stand':'walk',1,sh.wool)],text:woolReady(sh)?'Шерсть отросла — можно стричь! Загляните в раздел «Стрижка».':`Шерсть отросла на ${Math.round(clamp(sh.wool)*100)}%. Корма хватит на ${Math.ceil(sh.feed)} дн.`},
+      (()=>{const j=vaccDue(sh),done=VACC.filter((_,k)=>(sh.vacc||{})[k]).length;return{scene:'eat',rams:[R(p,sh.breed,190,'eat',1,sh.wool)],tag:'Здоровье',text:j>=0?`Ветеринар ждёт: пора делать прививку «${VACC[j].name}».`:`Сделано прививок: ${done} из ${VACC.length}. ${sh.name} здоров и хорошо ест.`};})()]};});
+}
+const allStories=()=>[...myStories(),...STORIES];
+function storySVG(sl,thumb){
+  const r=sl.rams.map(o=>drawRam(o.p,{breed:o.breed,pose:o.pose,t:1.2,x:o.x,y:GY,face:o.face,wool:o.wool,seed:o.x}));
+  return `<svg viewBox="${thumb?'90 120 180 120':'0 0 360 270'}">${bg(sl.scene)}${r.map(x=>x.svg).join('')}${sl.scene==='sleep'?'<rect width="360" height="270" fill="#141a45" opacity=".2"/>':''}</svg>`;
+}
+function storiesRow(){
+  S.seen=S.seen||{};
+  return `<div class="stories">${allStories().map((s,i)=>`<button class="st ${S.seen[s.id]?'seen':''}" onclick="openStory(${i})"><span class="rg"><div>${storySVG(s.slides[0],1)}</div></span><span>${esc(s.title)}</span></button>`).join('')}</div>`;
+}
+let SV=null;
+function openStory(i){
+  const list=allStories();SV={list,i,k:0,start:performance.now(),pause:0,ps:0};
+  const el=document.createElement('div');el.className='sv';el.id='sv';document.body.appendChild(el);
+  el.onpointerdown=e=>{if(e.target.closest('button'))return;SV.ps=performance.now();SV.pause=1;SV.x=e.clientX;};
+  el.onpointerup=e=>{if(!SV||!SV.pause)return;const held=performance.now()-SV.ps;SV.pause=0;SV.start+=held;
+    if(held<250){const w=el.getBoundingClientRect().width;storyStep(e.clientX<w/3?-1:1);}};
+  storyShow();requestAnimationFrame(storyTick);
+}
+function storyShow(){
+  const s=SV.list[SV.i],sl=s.slides[SV.k];S.seen[s.id]=1;save();
+  const liked=(S.likes||{})[s.id];
+  $('#sv').innerHTML=`<div class="in"><div class="bars">${s.slides.map((_,j)=>`<i><b style="width:${j<SV.k?100:0}%"></b></i>`).join('')}</div>
+   <div class="hd"><span class="av2">${s.mine?miniSVG(P(S.sheep.find(x=>x.id===s.mine)),S.sheep.find(x=>x.id===s.mine).breed,.7):$('#mark').innerHTML}</span><div><b>${s.mine?esc(s.title):'Ферма · Барашки'}</b><small>${s.time}</small></div><button onclick="closeStory()">${icon('x',24)}</button></div>
+   <div class="pic">${storySVG(sl)}</div>
+   <div class="cap">${sl.tag?`<span class="tg">${sl.tag}</span><br>`:''}${esc(sl.text)}</div>
+   <div class="act2"><button class="${liked?'on':''}" onclick="likeStory(this)">${icon('heart',20)}${liked?'Нравится':'Нравится'}</button>${s.mine?`<button onclick="closeStory();sel=${s.mine};setTab('home')">${icon('home',20)}К барашку</button>`:''}</div></div>`;
+  SV.start=performance.now();
+}
+function storyStep(d){
+  const s=SV.list[SV.i];SV.k+=d;
+  if(SV.k<0){if(SV.i>0){SV.i--;SV.k=SV.list[SV.i].slides.length-1;}else SV.k=0;}
+  else if(SV.k>=s.slides.length){SV.i++;SV.k=0;if(SV.i>=SV.list.length)return closeStory();}
+  storyShow();
+}
+function storyTick(){
+  if(!SV)return;requestAnimationFrame(storyTick);if(SV.pause)return;
+  const u=(performance.now()-SV.start)/5000,b=$('#sv').querySelectorAll('.bars b')[SV.k];if(b)b.style.width=Math.min(100,u*100)+'%';
+  if(u>=1)storyStep(1);
+}
+function likeStory(btn){const id=SV.list[SV.i].id;S.likes=S.likes||{};S.likes[id]=!S.likes[id];save();btn.classList.toggle('on',S.likes[id]);if(S.likes[id]&&navigator.vibrate)navigator.vibrate(15);}
+function closeStory(){SV=null;const e=$('#sv');if(e)e.remove();if(tab==='home')render();}
 
 // ================= МИНИ-ИГРЫ =================
 const GAME_CAP=500; // максимум ₸ за все игры в день
