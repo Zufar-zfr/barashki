@@ -240,6 +240,19 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,#7d847b 50%),l
 .empty{text-align:center;padding:50px 24px;color:var(--mut)}
 .empty .ei{width:72px;height:72px;border-radius:24px;background:var(--card);display:grid;place-items:center;margin:0 auto 14px;box-shadow:0 0 0 1px var(--line);color:var(--mut)}
 .empty h2{color:var(--ink);font-size:19px;margin:0 0 6px}
+.gcard{display:flex;flex-direction:column;background:var(--card);border-radius:24px;overflow:hidden;margin-bottom:12px;box-shadow:0 0 0 1px var(--line),0 8px 24px -18px rgba(28,42,33,.4)}
+.gcard>svg{display:block;width:100%}
+.gcard .bd{padding:14px 16px 16px}
+.gm{position:fixed;inset:0;z-index:40;background:#14201a;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none}
+.gm .gw{position:relative;width:100%;max-width:560px}
+.gm svg{display:block;width:100%;touch-action:none}
+.ghud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;pointer-events:none}
+.ghud .glass{position:static;padding:6px 12px;font-weight:800;font-size:15px}
+.gx{position:absolute;top:calc(12px + env(safe-area-inset-top));right:14px;width:42px;height:42px;border-radius:14px;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;z-index:2}
+.gmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px}
+.gmsg .box{background:var(--card);border-radius:24px;padding:20px;text-align:center;max-width:320px;width:100%;box-shadow:0 20px 40px -10px rgba(0,0,0,.5);animation:pop .3s}
+.gmsg h2{font-size:20px;margin:0 0 6px}
+.gtip{color:rgba(255,255,255,.6);font-size:13px;margin-top:14px;text-align:center;padding:0 20px}
 .gal{display:grid;grid-template-columns:1fr 1fr;gap:6px}.gal svg{background:#dff0d3;border-radius:10px;width:100%}
 </style>
 </head>
@@ -577,7 +590,9 @@ const miniSVG=(p,breed,wool,pose='stand',bgc)=>`<svg viewBox="-75 -150 190 158">
 $('#mark').innerHTML=`<svg viewBox="-75 -150 190 158" width="30" height="30">${drawRam(.8,{breed:'merino',t:0,x:0,y:0}).svg}</svg>`;
 $('#giftb').innerHTML=icon('gift')+'<span class="dot" id="gdot"></span>';
 $('#setb').innerHTML=icon('sliders');
-const TABS=[['home','home','Ферма'],['shop','bag','Магазин'],['orders','box','Заказы'],['ach','trophy','Награды']];
+IC.game='<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4M15.5 11.5h.01M18 13.8h.01"/>';
+IC.play='<path d="M8 5.5v13l10-6.5z"/>';
+const TABS=[['home','home','Ферма'],['games','game','Игры'],['shop','bag','Магазин'],['orders','box','Заказы'],['ach','trophy','Награды']];
 $('#tabs').innerHTML=TABS.map(([id,ic,n])=>`<button data-tab="${id}" onclick="setTab('${id}')">${icon(ic,24)}${n}<span class="dot" id="tdot-${id}" style="display:none"></span></button>`).join('');
 
 // ================= ФЕРМА =================
@@ -695,7 +710,7 @@ function claimAch(id){const a=ACH.find(x=>x.id===id);if(!a||S.ach[id]||a.v()<a.g
 // ================= РЕНДЕР =================
 function render(){
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
-  $('#view').innerHTML=location.hash==='#gallery'?viewGallery():{home:viewHome,shop:viewShop,orders:viewOrders,ach:viewAch}[tab]();
+  $('#view').innerHTML=location.hash==='#gallery'?viewGallery():{home:viewHome,games:viewGames,shop:viewShop,orders:viewOrders,ach:viewAch}[tab]();
   updHeader();updHome();lastOrdSig=ordSig();
   if(tab==='home'&&S.sheep.length&&!S.hint){S.hint=1;save();setTimeout(()=>toast('Нажмите на барашка, чтобы погладить его'),900);}
 }
@@ -1032,11 +1047,125 @@ function setDemo(v){tick();S.demo=v;save();}
 function skip(d){advance(d);save();render();toast(`Время перемотано: +${d} дней`);}
 function resetAll(){if(confirm('Сбросить игру и начать заново?')){S=fresh();save();closeModal();sel=null;setTab('home');}}
 
+// ================= МИНИ-ИГРЫ =================
+const GAME_CAP=500; // максимум ₸ за все игры в день
+const GAMES={
+  run:{name:'Побег на пастбище',desc:'Барашек сбежал из загона! Прыгайте через препятствия и собирайте колоски.',tip:'Нажмите на экран — прыжок. Нажмите ещё раз в воздухе — двойной прыжок.',per:20,unit:'колосок'},
+  wolf:{name:'Не дай украсть!',desc:'Ночью волки крадутся к загону. Нажимайте на них, чтобы прогнать, пока они не утащили барашка.',tip:'Большой волк уходит только с двух нажатий. Жизней — три.',per:10,unit:'волк'}
+};
+const gBreed=()=>{const s=cur();return s?s.breed:'merino';},gName=()=>{const s=cur();return s?s.name:'Барашек';};
+function gEarnLeft(){const d=new Date().toDateString();if(S.gday!==d){S.gday=d;S.gearn=0;}return Math.max(0,GAME_CAP-S.gearn);}
+function wolfSVG(x,y,dir,t,big,alpha=1){
+  const s=big?1.25:1,l=Math.sin(t*14)*.5,c=big?'#5d616b':'#7d828c';
+  const leg=(lx,a)=>`<rect x="${lx-3}" y="-22" width="6" height="22" rx="3" fill="${shade(c,-20)}" transform="rotate(${f1(a*57)} ${lx} -22)"/>`;
+  return `<g transform="translate(${f1(x)} ${f1(y)}) scale(${dir*s} ${s})" opacity="${f1(alpha)}">
+   <path d="M-28 -32q-20 -8 -26 6q12 -3 24 4z" fill="${c}"/>${leg(-18,l)}${leg(-10,-l)}${leg(14,-l)}${leg(22,l)}
+   <ellipse cx="0" cy="-30" rx="31" ry="14" fill="${c}"/><ellipse cx="2" cy="-23" rx="22" ry="6" fill="${shade(c,30)}"/>
+   <path d="M24 -50l4 -14l8 10zM34 -52l7 -12l5 12z" fill="${shade(c,-25)}"/>
+   <ellipse cx="34" cy="-42" rx="15" ry="11" fill="${c}"/><path d="M42 -46l16 6l-2 6l-16 0z" fill="${shade(c,15)}"/>
+   <circle cx="57" cy="-38" r="2.6" fill="#1b1b1b"/><circle cx="37" cy="-46" r="3" fill="#ffd23f"/><circle cx="38" cy="-46" r="1.4" fill="#111"/>
+   <path d="M44 -32l10 0" stroke="#fff" stroke-width="1.5" stroke-dasharray="2 2"/></g>`;
+}
+function viewGames(){
+  const left=gEarnLeft(),best=S.best||{};
+  const prevRun=`<svg viewBox="0 0 360 200"><rect width="360" height="200" fill="url(#skyD)"/>${MOUNTAINS.replace(/V170/,'V200')}<rect y="160" width="360" height="40" fill="url(#grass)"/>
+    <g transform="translate(250 160)"><rect x="-16" y="-30" width="6" height="30" fill="#8a5a33"/><rect x="10" y="-30" width="6" height="30" fill="#8a5a33"/><rect x="-18" y="-26" width="36" height="6" fill="url(#wood)"/><rect x="-18" y="-14" width="36" height="6" fill="url(#wood)"/></g>
+    <g fill="#f3c25a"><circle cx="300" cy="90" r="7"/><circle cx="325" cy="80" r="7"/></g>${drawRam(.55,{breed:gBreed(),pose:'walk',t:.4,x:140,y:162}).svg}</svg>`;
+  const prevWolf=`<svg viewBox="0 30 360 200">${bgPen(true,'full')}${drawRam(.7,{breed:gBreed(),pose:'sad',t:1,x:190,y:GY}).svg}${wolfSVG(60,GY,1,0,0)}${wolfSVG(330,GY,-1,.3,1)}</svg>`;
+  return `<div class="h">Мини-игры</div>
+   <div class="promo"><span class="pi">${icon('tenge')}</span><div><b>Сегодня можно заработать ещё ${fmt(left)}</b><small>Лимит ${fmt(GAME_CAP)} в день за все игры</small></div></div>
+   ${[['run',prevRun],['wolf',prevWolf]].map(([k,pv])=>`<div class="gcard">${pv}<div class="bd"><div class="row"><div class="ttl">${GAMES[k].name}</div><span class="mut" style="font-size:13px">Рекорд: <b style="color:var(--ink)">${best[k]||0}</b></span></div>
+     <div class="mut" style="font-size:14px;margin:6px 0 14px">${GAMES[k].desc}</div><button class="btn w" onclick="startGame('${k}')">${icon('play')}Играть</button></div></div>`).join('')}`;
+}
+let G=null;
+function startGame(type){
+  closeModal();
+  const el=document.createElement('div');el.className='gm';el.id='gm';
+  el.innerHTML=`<button class="gx" onclick="endGame(true)">${icon('x',20)}</button><div class="gw"><svg id="gsvg" viewBox="0 0 360 270"><g id="gbg"></g><g id="gdyn"></g></svg>
+    <div class="ghud"><span class="glass" id="gscore">0</span><span class="glass" id="glives"></span></div><div class="gmsg" id="gmsg"></div></div><div class="gtip">${GAMES[type].tip}</div>`;
+  document.body.appendChild(el);
+  G={type,state:'intro',t:0,lt:0,score:0,coins:0,lives:3,breed:gBreed(),items:[],spawn:0,fx:[]};
+  $('#gbg').innerHTML=type==='run'?`<rect width="360" height="270" fill="url(#skyD)"/><circle cx="300" cy="50" r="56" fill="url(#sunG)"/><circle cx="300" cy="50" r="20" fill="#ffe680"/>${MOUNTAINS}<g class="cloud" fill="#fff" opacity=".9"><circle cx="70" cy="50" r="13"/><circle cx="88" cy="44" r="17"/><circle cx="106" cy="52" r="12"/></g>`:bgPen(true,'full');
+  gMsg(`<h2>${GAMES[type].name}</h2><div class="mut" style="font-size:14px">${GAMES[type].desc}</div><button class="btn gold w" style="margin-top:16px" onclick="gGo()">${icon('play')}Начать</button>`);
+  const svg=$('#gsvg');
+  el.onpointerdown=e=>{if(G&&G.state==='play'){e.preventDefault();gTap(e,svg);}};
+  gDraw();requestAnimationFrame(gLoop);
+}
+function gMsg(h){const m=$('#gmsg');m.innerHTML=h?`<div class="box">${h}</div>`:'';}
+function gGo(){Object.assign(G,{state:'play',t:0,score:0,coins:0,lives:3,items:[],spawn:.8,fx:[],y:0,vy:0,jumps:0,speed:170,dist:0});gMsg('');}
+function gTap(e,svg){
+  if(G.type==='run'){if(G.jumps<2){G.vy=G.jumps?-380:-440;G.jumps++;}return;}
+  const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(svg.getScreenCTM().inverse());
+  let best=null,bd=46;for(const w of G.items)if(w.st==='go'){const d=Math.hypot(w.x+w.dir*20-q.x,GY-35-q.y);if(d<bd){bd=d;best=w;}}
+  if(!best)return;best.hp--;G.fx.push({x:best.x,y:GY-80,t:0,txt:best.hp>0?'Ай!':'Прочь!'});if(navigator.vibrate)navigator.vibrate(12);
+  if(best.hp<=0){best.st='run';best.dir*=-1;best.sp=230;G.coins++;G.score++;}
+}
+function gLoop(ts){
+  if(!G)return;requestAnimationFrame(gLoop);
+  const dt=Math.min(.033,G.lt?(ts-G.lt)/1000:0);G.lt=ts;G.t+=dt;
+  if(G.state==='play')(G.type==='run'?runStep:wolfStep)(dt);
+  gDraw();
+}
+function runStep(dt){
+  G.speed=Math.min(330,170+G.t*5);G.dist+=G.speed*dt;G.score=Math.floor(G.dist/20)+G.coins*5;
+  G.vy+=1300*dt;G.y=Math.min(0,G.y+G.vy*dt);if(G.y===0){G.vy=0;G.jumps=0;}
+  G.spawn-=dt;if(G.spawn<=0){const k=['fence','rock','bale'][Math.floor(Math.random()*3)];G.items.push({k,x:390,w:k==='rock'?30:k==='fence'?34:38,h:k==='rock'?18:k==='fence'?30:26});
+    if(Math.random()<.7)for(let i=0;i<3;i++)G.items.push({k:'coin',x:420+i*26+Math.random()*30,y:GY-45-Math.random()*55});
+    G.spawn=Math.max(.75,1.6-G.t*.02)+Math.random()*.6;}
+  const rx=95,top=GY+G.y-58;
+  for(const it of G.items){it.x-=G.speed*dt;
+    if(it.k==='coin'){if(!it.got&&Math.abs(it.x-(rx+5))<34&&it.y>top-10&&it.y<GY+G.y){it.got=1;G.coins++;G.fx.push({x:it.x,y:it.y,t:0,txt:'+1'});}}
+    else if(it.x-it.w/2<rx+30&&it.x+it.w/2>rx-24&&GY+G.y>GY-it.h+6){gOver();return;}}
+  G.items=G.items.filter(it=>it.x>-60&&!it.got);
+}
+function wolfStep(dt){
+  G.spawn-=dt;if(G.spawn<=0){const dir=Math.random()<.5?1:-1,big=G.t>15&&Math.random()<.25;G.items.push({x:dir>0?-50:410,dir,st:'go',hp:big?2:1,big,sp:Math.min(95,38+G.t*1.6)*(big?.8:1)*(.85+Math.random()*.3),a:1});G.spawn=Math.max(.55,1.7-G.t*.03);}
+  for(const w of G.items){w.x+=w.dir*w.sp*dt;if(w.st==='run')w.a-=dt*1.4;
+    else if(Math.abs(w.x-190)<58){w.st='gone';w.a=0;G.lives--;G.fx.push({x:190,y:GY-110,t:0,txt:'Ой!',red:1});bleat(.7,1);if(navigator.vibrate)navigator.vibrate([40,40,40]);if(G.lives<=0){gOver();return;}}}
+  G.items=G.items.filter(w=>w.a>0&&w.x>-80&&w.x<440);
+}
+function gDraw(){
+  if(!G)return;const t=G.t;let s='';
+  if(G.type==='run'){
+    const off=(G.dist||0);
+    s+=`<path d="M0 172Q60 140 130 162T260 154T360 162V270H0Z" fill="#b6df8a" transform="translate(${f1(-(off*.15)%360)} 0)"/><path d="M0 172Q60 140 130 162T260 154T360 162V270H0Z" fill="#b6df8a" transform="translate(${f1(360-(off*.15)%360)} 0)"/>`;
+    s+=`<rect y="214" width="360" height="56" fill="url(#grass)"/><g fill="#3f8f2c">${[...Array(9)].map((_,i)=>{const x=((i*48-off)%432+432)%432-36;return`<path d="M${f1(x)} 232q2 -11 4 0q2 -13 4 0q2 -9 4 0z"/>`;}).join('')}</g>`;
+    for(const it of G.items){
+      if(it.k==='coin')s+=`<g transform="translate(${f1(it.x)} ${f1(it.y+Math.sin(t*6+it.x)*3)})"><circle r="8" fill="#f3c25a" stroke="#b9821c" stroke-width="2"/><path d="M0 -4v8M-3 -1l3 -3 3 3" stroke="#b9821c" stroke-width="1.6" fill="none"/></g>`;
+      else if(it.k==='fence')s+=`<g transform="translate(${f1(it.x)} ${GY})"><rect x="-16" y="-30" width="6" height="30" fill="#8a5a33"/><rect x="10" y="-30" width="6" height="30" fill="#8a5a33"/><rect x="-18" y="-26" width="36" height="6" rx="2" fill="url(#wood)"/><rect x="-18" y="-14" width="36" height="6" rx="2" fill="url(#wood)"/></g>`;
+      else if(it.k==='rock')s+=`<g transform="translate(${f1(it.x)} ${GY})"><ellipse cy="-8" rx="16" ry="11" fill="#9a9a96"/><ellipse cx="-4" cy="-12" rx="7" ry="4" fill="#bdbdb8"/></g>`;
+      else s+=`<g transform="translate(${f1(it.x)} ${GY})"><rect x="-19" y="-26" width="38" height="26" rx="5" fill="#e9c25c"/><path d="M-15 -17h30M-15 -8h30" stroke="#c99a2e" stroke-width="2"/></g>`;
+    }
+    const air=G.y<0;s+=drawRam(.55,{breed:G.breed,pose:air?'stand':'walk',t:t*1.6,x:95,y:GY+G.y,face:1}).svg.replace(/<ellipse[^>]*opacity[^>]*\/>/,`<ellipse cx="95" cy="${GY+2}" rx="${f1(34+G.y/4)}" ry="4" fill="#000" opacity=".18"/>`);
+  }else{
+    const near=G.items.some(w=>w.st==='go'&&Math.abs(w.x-190)<120);
+    s+=drawRam(.7,{breed:G.breed,pose:near?'sad':'stand',t,x:190,y:GY,face:1,seed:1}).svg;
+    for(const w of G.items)s+=wolfSVG(w.x,GY,w.dir,t,w.big,Math.max(0,w.a));
+    s+='<rect width="360" height="270" fill="#141a45" opacity=".18" pointer-events="none"/>';
+  }
+  for(const f of G.fx){f.t+=.016;s+=`<text x="${f1(f.x)}" y="${f1(f.y-f.t*40)}" text-anchor="middle" font-family="Unbounded" font-size="16" font-weight="700" fill="${f.red?'#ff6b6b':'#fff'}" stroke="#000" stroke-opacity=".25" stroke-width="3" paint-order="stroke" opacity="${f1(Math.max(0,1-f.t))}">${f.txt}</text>`;}
+  G.fx=G.fx.filter(f=>f.t<1);
+  $('#gdyn').innerHTML=s;
+  $('#gscore').innerHTML=G.type==='run'?`${G.score} · <span style="color:#b9821c">${G.coins} колосков</span>`:`Прогнано: ${G.score}`;
+  $('#glives').style.display=G.type==='wolf'?'':'none';
+  $('#glives').innerHTML=G.type==='wolf'?'<span style="color:#d94b4b">'+'♥'.repeat(Math.max(0,G.lives))+'</span><span style="opacity:.25">'+'♥'.repeat(3-Math.max(0,G.lives))+'</span>':'';
+}
+function gOver(){
+  G.state='over';const k=G.type,best=(S.best=S.best||{});const rec=G.score>(best[k]||0);if(rec)best[k]=G.score;
+  const rw=Math.min(gEarnLeft(),G.coins*GAMES[k].per);S.money+=rw;S.gearn+=rw;S.stats.games=(S.stats.games||0)+1;save();updHeader();
+  if(k==='run')bleat(.55,1);if(rec)confetti(30);
+  gMsg(`<div class="eyebrow">${rec?'Новый рекорд!':'Игра окончена'}</div><h2 style="font-size:34px;margin:6px 0">${G.score}</h2><div class="mut">Рекорд: ${best[k]} · ${k==='run'?'колосков':'волков'}: ${G.coins}</div>
+   <div class="note" style="justify-content:center;align-items:center">${icon('tenge')}<b>${rw?'+'+fmt(rw):'Лимит наград на сегодня исчерпан'}</b></div>
+   <button class="btn gold w" style="margin-top:14px" onclick="gGo()">Ещё раз</button><button class="btn ghost w" style="margin-top:8px" onclick="endGame()">Выйти</button>`);
+}
+function endGame(){G=null;const e=$('#gm');if(e)e.remove();if(tab==='games')render();}
+document.addEventListener('keydown',e=>{if(G&&G.state==='play'&&G.type==='run'&&(e.code==='Space'||e.code==='ArrowUp')){e.preventDefault();gTap(e);}});
+
 // отладка: все стадии роста (#gallery)
 function viewGallery(){let h='<div class="gal">';for(const w of[1.1,0])for(const p of[0,.33,.66,1])h+=`<svg viewBox="40 70 280 175">${drawRam(p,{breed:'edil',pose:'stand',t:1,x:160,y:GY,wool:w}).svg}</svg>`;return h+'</div>';}
 
 // ================= ЗАПУСК =================
-if(['#shop','#orders','#ach'].includes(location.hash))tab=location.hash.slice(1);
+if(['#shop','#orders','#ach','#games'].includes(location.hash))tab=location.hash.slice(1);
 tick(true);S.sheep.forEach(s=>{s.st=stageIdx(s);if(!s.pass)s.pass=genPass();});save();render();
 let lf=0,ls=0,lm=0,lsv=0;
 function frame(ts){
