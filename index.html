@@ -774,7 +774,8 @@ function openSettings(){
    <div class="setrow"><div><b>Звук</b><small>Блеяние и машинка для стрижки</small></div><button class="sw ${soundOn()?'on':''}" onclick="S.sound=!soundOn();save();this.classList.toggle('on',soundOn());if(soundOn())bleat(.6)"></button></div>
    <div class="setrow"><div><b>Демо-режим</b><small>Ягнёнок вырастает за 1 минуту</small></div><button class="sw ${S.demo?'on':''}" onclick="setDemo(!S.demo);this.classList.toggle('on',S.demo)"></button></div>
    <div class="setrow"><div><b>Перемотать время</b><small>Для показа</small></div><div style="display:flex;gap:6px"><button class="btn sm ghost" onclick="skip(10)">+10 дн.</button><button class="btn sm ghost" onclick="skip(30)">+30</button></div></div>
-   <div class="setrow" style="border:0"><div><b>Начать заново</b><small>Удалить всех баранов и заказы</small></div><button class="btn sm ghost" style="color:var(--red)" onclick="resetAll()">Сбросить</button></div>`);
+   <div class="setrow"><div><b>Начать заново</b><small>Удалить всех баранов и заказы</small></div><button class="btn sm ghost" style="color:var(--red)" onclick="resetAll()">Сбросить</button></div>
+   <div class="mut" style="font-size:12px;padding-top:14px;line-height:1.4">Звуки: записи овец с Wikimedia Commons — Yosef Ben Melamed (CC BY-SA 4.0), Eviatar Bach (CC0), earthcalling (общественное достояние). <a href="sounds/CREDITS.md" target="_blank" style="color:var(--g)">Подробнее</a></div>`);
 }
 
 // ================= СТРИЖКА =================
@@ -790,29 +791,43 @@ function buzz(on,load){
     BZ.g.gain.setTargetAtTime(v,t,.04);BZ.o.frequency.setTargetAtTime(load?88:120,t,.05);BZ.o2.frequency.setTargetAtTime(load?44:60,t,.05);BZ.f.frequency.setTargetAtTime(load?480:900,t,.05);
   }catch(e){}
 }
-// синтез блеяния: ягнёнок — высокое «ме-е», взрослый — низкое «бэ-э» с дрожанием голоса
+// Блеяние — настоящие записи овец (Wikimedia Commons, см. sounds/CREDITS.md).
+// Высота голоса подстраивается под возраст: ягнёнок звонче, взрослый баран басистее.
+const SND={lamb:['sounds/lamb1.mp3'],adult:['sounds/adult1.mp3','sounds/adult3.mp3'],hungry:['sounds/hungry.mp3']};
+const SBUF={},SDUR={'sounds/lamb1.mp3':.88,'sounds/adult1.mp3':.9,'sounds/adult3.mp3':.48,'sounds/hungry.mp3':1.5};
+let sndLoading=null,sndWebAudio=true;
+function loadSnd(){
+  if(sndLoading)return sndLoading;
+  const a=ac(),urls=[...new Set(Object.values(SND).flat())];
+  sndLoading=Promise.all(urls.map(u=>fetch(u).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();})
+    .then(b=>new Promise((res,rej)=>a.decodeAudioData(b,res,rej))).then(buf=>{SBUF[u]=buf;SDUR[u]=buf.duration;})))
+    .catch(()=>{sndWebAudio=false;}); // напр. при открытии файла без сервера — тогда играем через <audio>
+  return sndLoading;
+}
+function playClip(u,rate,delay=0,vol=1){
+  if(sndWebAudio&&SBUF[u]){const a=ac(),s=a.createBufferSource(),g=a.createGain();s.buffer=SBUF[u];s.playbackRate.value=rate;g.gain.value=vol;s.connect(g);g.connect(a.destination);s.start(a.currentTime+delay);return;}
+  if(sndWebAudio&&!SBUF[u]){loadSnd().then(()=>playClip(u,rate,delay,vol));return;}
+  setTimeout(()=>{const el=new Audio(u);el.preservesPitch=false;el.mozPreservesPitch=false;el.webkitPreservesPitch=false;el.playbackRate=rate;el.volume=vol;el.play().catch(()=>{});},delay*1000);
+}
 function bleat(p,sad){
   if(!soundOn())return 0;
   try{
-    const a=ac(),t0=a.currentTime+.02;
-    const f0=L(560,165,p)*(sad?.85:1)*(.92+Math.random()*.16),dur=L(.55,.9,p)*(sad?1.35:1)*(.85+Math.random()*.3);
-    const src=a.createOscillator();src.type='sawtooth';
-    src.frequency.setValueAtTime(f0*.82,t0);src.frequency.linearRampToValueAtTime(f0*1.06,t0+dur*.22);src.frequency.linearRampToValueAtTime(f0*(sad?.78:.9),t0+dur);
-    const vib=a.createOscillator(),vg=a.createGain();vib.frequency.value=L(7,5,p);vg.gain.value=f0*.025;vib.connect(vg);vg.connect(src.frequency);
-    const amp=a.createGain(),trem=a.createOscillator(),tg=a.createGain();amp.gain.value=.55;trem.frequency.value=L(24,16,p)*(.9+Math.random()*.2);tg.gain.value=.42;trem.connect(tg);tg.connect(amp.gain);
-    const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(300,t0);lp.frequency.exponentialRampToValueAtTime(6000,t0+.11);
-    src.connect(lp);lp.connect(amp);
-    const nb=a.createBuffer(1,Math.ceil(a.sampleRate*(dur+.1)),a.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
-    const ns=a.createBufferSource(),nf=a.createBiquadFilter(),ng=a.createGain();ns.buffer=nb;nf.type='bandpass';nf.frequency.value=L(2600,1700,p);nf.Q.value=1.2;ng.gain.value=.12;ns.connect(nf);nf.connect(ng);ng.connect(amp);
-    const out=a.createGain();out.gain.value=0;
-    [[L(950,680,p),4,2.2],[L(1750,1200,p),6,1.3],[L(3000,2450,p),8,.5]].forEach(([fr,q,gn])=>{const bp=a.createBiquadFilter(),g=a.createGain();bp.type='bandpass';bp.frequency.value=fr;bp.Q.value=q;g.gain.value=gn;amp.connect(bp);bp.connect(g);g.connect(out);});
-    const vol=L(.9,1.1,p);
-    out.gain.setValueAtTime(0,t0);out.gain.linearRampToValueAtTime(vol,t0+.05);out.gain.setValueAtTime(vol,t0+dur*.65);out.gain.exponentialRampToValueAtTime(.001,t0+dur);
-    const comp=a.createDynamicsCompressor();out.connect(comp);comp.connect(a.destination);
-    [src,vib,trem,ns].forEach(n=>{n.start(t0);n.stop(t0+dur+.08);});
+    ac();loadSnd();
+    const pick=arr=>arr[Math.floor(Math.random()*arr.length)],jit=.96+Math.random()*.08;
+    let u,rate,dur;
+    if(p<.35){ // ягнёнок: звонкое «ме-е»
+      u=pick(SND.lamb);rate=L(1.14,1.0,p/.35)*jit;
+      playClip(u,rate);dur=SDUR[u]/rate;
+      if(sad){const r2=rate*.92,gap=dur+.18;playClip(u,r2,gap,.9);dur=gap+SDUR[u]/r2;} // голодный ягнёнок зовёт дважды
+    }else if(sad){ // голодный: протяжное жалобное блеяние
+      u=pick(SND.hungry);rate=L(1.12,.9,p)*jit;playClip(u,rate);dur=SDUR[u]/rate;
+    }else{ // подросток → взрослый баран: голос всё ниже
+      u=pick(SND.adult);rate=(p<.7?L(1.12,1.03,(p-.35)/.35):L(1.0,.86,(p-.7)/.3))*jit;playClip(u,rate);dur=SDUR[u]/rate;
+    }
     return dur;
   }catch(e){return 0;}
 }
+document.addEventListener('pointerdown',()=>{if(soundOn())try{loadSnd();}catch(e){}},{once:true});
 function openShear(id){
   const sh=S.sheep.find(s=>s.id===id);if(!sh)return;
   if(!woolReady(sh))return toast(sh.grow<CFG.woolFrom?'Ягнёнка ещё рано стричь — шерсть должна подрасти':`Шерсть отросла на ${Math.round(clamp(sh.wool)*100)}% — пока рано стричь`);
