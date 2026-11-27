@@ -1114,7 +1114,7 @@ function runStep(dt){
   G.vy+=1100*dt;G.y=Math.min(0,G.y+G.vy*dt);if(G.y===0){G.vy=0;G.jumps=0;if(G.buf>0){G.buf=0;G.vy=-470;G.jumps=1;}}
   if(G.buf>0)G.buf-=dt;
   G.spawn-=dt;if(G.spawn<=0){const k=['fence','rock','bale'][Math.floor(Math.random()*3)];G.items.push({k,x:390,w:k==='rock'?30:k==='fence'?34:38,h:k==='rock'?18:k==='fence'?30:26});
-    if(Math.random()<.7)for(let i=0;i<3;i++)G.items.push({k:'coin',x:420+i*26+Math.random()*30,y:GY-45-Math.random()*55});
+    if(Math.random()<.7)for(let i=0;i<3;i++)G.items.push({k:'coin',x:420+i*26+Math.random()*30,y:GY-45-Math.random()*55,ph:i*.8});
     G.spawn=Math.max(1.15,2-G.t*.015)+Math.random()*.7;}
   const rx=95,top=GY+G.y-58;
   for(const it of G.items){it.x-=G.speed*dt;
@@ -1141,7 +1141,7 @@ function gDraw(){
     s+=`<path d="M0 172Q60 140 130 162T260 154T360 162V270H0Z" fill="#b6df8a" transform="translate(${f1(-(off*.15)%360)} 0)"/><path d="M0 172Q60 140 130 162T260 154T360 162V270H0Z" fill="#b6df8a" transform="translate(${f1(360-(off*.15)%360)} 0)"/>`;
     s+=`<rect y="214" width="360" height="56" fill="url(#grass)"/><g fill="#3f8f2c">${[...Array(9)].map((_,i)=>{const x=((i*48-off)%432+432)%432-36;return`<path d="M${f1(x)} 232q2 -11 4 0q2 -13 4 0q2 -9 4 0z"/>`;}).join('')}</g>`;
     for(const it of G.items){
-      if(it.k==='coin')s+=`<g transform="translate(${f1(it.x)} ${f1(it.y+Math.sin(t*6+it.x)*3)})"><circle r="8" fill="#f3c25a" stroke="#b9821c" stroke-width="2"/><path d="M0 -4v8M-3 -1l3 -3 3 3" stroke="#b9821c" stroke-width="1.6" fill="none"/></g>`;
+      if(it.k==='coin')s+=`<g transform="translate(${f1(it.x)} ${f1(it.y+Math.sin(t*2.5+(it.ph||0))*3)})"><circle r="8" fill="#f3c25a" stroke="#b9821c" stroke-width="2"/><path d="M0 -4v8M-3 -1l3 -3 3 3" stroke="#b9821c" stroke-width="1.6" fill="none"/></g>`;
       else if(it.k==='fence')s+=`<g transform="translate(${f1(it.x)} ${GY})"><rect x="-16" y="-30" width="6" height="30" fill="#8a5a33"/><rect x="10" y="-30" width="6" height="30" fill="#8a5a33"/><rect x="-18" y="-26" width="36" height="6" rx="2" fill="url(#wood)"/><rect x="-18" y="-14" width="36" height="6" rx="2" fill="url(#wood)"/></g>`;
       else if(it.k==='rock')s+=`<g transform="translate(${f1(it.x)} ${GY})"><ellipse cy="-8" rx="16" ry="11" fill="#9a9a96"/><ellipse cx="-4" cy="-12" rx="7" ry="4" fill="#bdbdb8"/></g>`;
       else s+=`<g transform="translate(${f1(it.x)} ${GY})"><rect x="-19" y="-26" width="38" height="26" rx="5" fill="#e9c25c"/><path d="M-15 -17h30M-15 -8h30" stroke="#c99a2e" stroke-width="2"/></g>`;
