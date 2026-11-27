@@ -1051,7 +1051,7 @@ function resetAll(){if(confirm('Сбросить игру и начать зан
 const GAME_CAP=500; // максимум ₸ за все игры в день
 const GAMES={
   run:{name:'Побег на пастбище',desc:'Барашек сбежал из загона! Прыгайте через препятствия и собирайте колоски.',tip:'Нажмите на экран — прыжок. Нажмите ещё раз в воздухе — двойной прыжок.',per:20,unit:'колосок'},
-  wolf:{name:'Не дай украсть!',desc:'Ночью волки крадутся к загону. Нажимайте на них, чтобы прогнать, пока они не утащили барашка.',tip:'Большой волк уходит только с двух нажатий. Жизней — три.',per:10,unit:'волк'}
+  wolf:{name:'Не дай украсть!',desc:'Ночью волки крадутся к загону. Нажимайте на них, чтобы прогнать, пока они не утащили барашка.',tip:'Не трогайте ягнят! Большой и хитрый волк уходят только с двух нажатий. Вблизи волки делают рывок.',per:10,unit:'волк'}
 };
 const gBreed=()=>{const s=cur();return s?s.breed:'merino';},gName=()=>{const s=cur();return s?s.name:'Барашек';};
 function gEarnLeft(){const d=new Date().toDateString();if(S.gday!==d){S.gday=d;S.gearn=0;}return Math.max(0,GAME_CAP-S.gearn);}
@@ -1094,11 +1094,14 @@ function startGame(type){
 function gMsg(h){const m=$('#gmsg');m.innerHTML=h?`<div class="box">${h}</div>`:'';}
 function gGo(){Object.assign(G,{state:'play',t:0,score:0,coins:0,lives:3,items:[],spawn:.8,fx:[],y:0,vy:0,jumps:0,speed:170,dist:0});gMsg('');}
 function gTap(e,svg){
-  if(G.type==='run'){if(G.jumps<2){G.vy=G.jumps?-380:-440;G.jumps++;}return;}
+  if(G.type==='run'){if(G.jumps<2){G.vy=G.jumps?-400:-470;G.jumps++;}else G.buf=.18;return;} // нажал рано — прыгнет при приземлении
   const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(svg.getScreenCTM().inverse());
-  let best=null,bd=46;for(const w of G.items)if(w.st==='go'){const d=Math.hypot(w.x+w.dir*20-q.x,GY-35-q.y);if(d<bd){bd=d;best=w;}}
-  if(!best)return;best.hp--;G.fx.push({x:best.x,y:GY-80,t:0,txt:best.hp>0?'Ай!':'Прочь!'});if(navigator.vibrate)navigator.vibrate(12);
-  if(best.hp<=0){best.st='run';best.dir*=-1;best.sp=230;G.coins++;G.score++;}
+  let best=null,bd=32;for(const w of G.items)if(w.st==='go'){const d=w.lamb?Math.hypot(w.x-q.x,GY-30-q.y):Math.hypot(w.x+w.dir*20-q.x,GY-35-q.y);if(d<bd){bd=d;best=w;}}
+  if(!best){G.fx.push({x:q.x,y:q.y,t:.3,txt:'мимо'});return;}
+  if(best.lamb){best.st='run';best.sp=160;G.lives--;G.fx.push({x:best.x,y:GY-70,t:0,txt:'Это ягнёнок!',red:1});if(navigator.vibrate)navigator.vibrate([40,40,40]);if(G.lives<=0)gOver();return;}
+  best.hp--;if(navigator.vibrate)navigator.vibrate(12);
+  if(best.hp>0){G.fx.push({x:best.x,y:GY-80,t:0,txt:'Ай!'});if(best.sly){best.x-=best.dir*55;best.sp*=1.15;}} // хитрый волк отскакивает и идёт снова
+  else{G.fx.push({x:best.x,y:GY-80,t:0,txt:'Прочь!'});best.st='run';best.dir*=-1;best.sp=260;G.coins++;G.score++;}
 }
 function gLoop(ts){
   if(!G)return;requestAnimationFrame(gLoop);
@@ -1107,21 +1110,28 @@ function gLoop(ts){
   gDraw();
 }
 function runStep(dt){
-  G.speed=Math.min(330,170+G.t*5);G.dist+=G.speed*dt;G.score=Math.floor(G.dist/20)+G.coins*5;
-  G.vy+=1300*dt;G.y=Math.min(0,G.y+G.vy*dt);if(G.y===0){G.vy=0;G.jumps=0;}
+  G.speed=Math.min(280,145+G.t*3);G.dist+=G.speed*dt;G.score=Math.floor(G.dist/20)+G.coins*5;
+  G.vy+=1100*dt;G.y=Math.min(0,G.y+G.vy*dt);if(G.y===0){G.vy=0;G.jumps=0;if(G.buf>0){G.buf=0;G.vy=-470;G.jumps=1;}}
+  if(G.buf>0)G.buf-=dt;
   G.spawn-=dt;if(G.spawn<=0){const k=['fence','rock','bale'][Math.floor(Math.random()*3)];G.items.push({k,x:390,w:k==='rock'?30:k==='fence'?34:38,h:k==='rock'?18:k==='fence'?30:26});
     if(Math.random()<.7)for(let i=0;i<3;i++)G.items.push({k:'coin',x:420+i*26+Math.random()*30,y:GY-45-Math.random()*55});
-    G.spawn=Math.max(.75,1.6-G.t*.02)+Math.random()*.6;}
+    G.spawn=Math.max(1.15,2-G.t*.015)+Math.random()*.7;}
   const rx=95,top=GY+G.y-58;
   for(const it of G.items){it.x-=G.speed*dt;
-    if(it.k==='coin'){if(!it.got&&Math.abs(it.x-(rx+5))<34&&it.y>top-10&&it.y<GY+G.y){it.got=1;G.coins++;G.fx.push({x:it.x,y:it.y,t:0,txt:'+1'});}}
-    else if(it.x-it.w/2<rx+30&&it.x+it.w/2>rx-24&&GY+G.y>GY-it.h+6){gOver();return;}}
+    if(it.k==='coin'){if(!it.got&&Math.abs(it.x-(rx+5))<38&&it.y>top-16&&it.y<GY+G.y+8){it.got=1;G.coins++;G.fx.push({x:it.x,y:it.y,t:0,txt:'+1'});}}
+    else if(it.x-it.w/2+6<rx+20&&it.x+it.w/2-6>rx-14&&GY+G.y>GY-it.h+10){gOver();return;}} // прощающая зона столкновения
   G.items=G.items.filter(it=>it.x>-60&&!it.got);
 }
 function wolfStep(dt){
-  G.spawn-=dt;if(G.spawn<=0){const dir=Math.random()<.5?1:-1,big=G.t>15&&Math.random()<.25;G.items.push({x:dir>0?-50:410,dir,st:'go',hp:big?2:1,big,sp:Math.min(95,38+G.t*1.6)*(big?.8:1)*(.85+Math.random()*.3),a:1});G.spawn=Math.max(.55,1.7-G.t*.03);}
-  for(const w of G.items){w.x+=w.dir*w.sp*dt;if(w.st==='run')w.a-=dt*1.4;
-    else if(Math.abs(w.x-190)<58){w.st='gone';w.a=0;G.lives--;G.fx.push({x:190,y:GY-110,t:0,txt:'Ой!',red:1});bleat(.7,1);if(navigator.vibrate)navigator.vibrate([40,40,40]);if(G.lives<=0){gOver();return;}}}
+  G.spawn-=dt;if(G.spawn<=0){const dir=Math.random()<.5?1:-1,r=Math.random();
+    if(G.t>6&&r<.2)G.items.push({lamb:1,x:dir>0?-40:400,dir,st:'go',sp:55+Math.random()*20,a:1}); // ягнёнок-обманка: не трогать!
+    else{const big=G.t>12&&r<.42,sly=!big&&G.t>8&&r<.6;G.items.push({x:dir>0?-50:410,dir,st:'go',hp:big||sly?2:1,big,sly,sp:Math.min(140,58+G.t*2.4)*(big?.8:1)*(.85+Math.random()*.3),a:1});}
+    G.spawn=Math.max(.42,1.25-G.t*.025);}
+  for(const w of G.items){
+    const dash=!w.lamb&&w.st==='go'&&Math.abs(w.x-190)<140?1.7:1; // вблизи волк делает рывок
+    w.x+=w.dir*w.sp*dash*dt;if(w.st==='run')w.a-=dt*1.4;
+    if(w.lamb){if(w.st==='go'&&(w.dir>0?w.x>420:w.x<-60))w.a=0;continue;}
+    if(w.st==='go'&&Math.abs(w.x-190)<58){w.st='gone';w.a=0;G.lives--;G.fx.push({x:190,y:GY-110,t:0,txt:'Ой!',red:1});bleat(.7,1);if(navigator.vibrate)navigator.vibrate([40,40,40]);if(G.lives<=0){gOver();return;}}}
   G.items=G.items.filter(w=>w.a>0&&w.x>-80&&w.x<440);
 }
 function gDraw(){
@@ -1138,9 +1148,10 @@ function gDraw(){
     }
     const air=G.y<0;s+=drawRam(.55,{breed:G.breed,pose:air?'stand':'walk',t:t*1.6,x:95,y:GY+G.y,face:1}).svg.replace(/<ellipse[^>]*opacity[^>]*\/>/,`<ellipse cx="95" cy="${GY+2}" rx="${f1(34+G.y/4)}" ry="4" fill="#000" opacity=".18"/>`);
   }else{
-    const near=G.items.some(w=>w.st==='go'&&Math.abs(w.x-190)<120);
+    const near=G.items.some(w=>!w.lamb&&w.st==='go'&&Math.abs(w.x-190)<120);
     s+=drawRam(.7,{breed:G.breed,pose:near?'sad':'stand',t,x:190,y:GY,face:1,seed:1}).svg;
-    for(const w of G.items)s+=wolfSVG(w.x,GY,w.dir,t,w.big,Math.max(0,w.a));
+    for(const w of G.items)s+=w.lamb?`<g opacity="${f1(Math.max(0,w.a))}">${drawRam(0,{breed:'merino',pose:'walk',t:t*1.3+w.sp,x:w.x,y:GY+4,face:w.dir,wool:.6}).svg}</g>`
+      :wolfSVG(w.x,GY,w.dir,t,w.big,Math.max(0,w.a))+(w.sly&&w.st==='go'?`<text x="${f1(w.x+w.dir*30)}" y="${GY-66}" text-anchor="middle" font-size="12" font-weight="800" fill="#ffd23f">хитрый</text>`:'');
     s+='<rect width="360" height="270" fill="#141a45" opacity=".18" pointer-events="none"/>';
   }
   for(const f of G.fx){f.t+=.016;s+=`<text x="${f1(f.x)}" y="${f1(f.y-f.t*40)}" text-anchor="middle" font-family="Unbounded" font-size="16" font-weight="700" fill="${f.red?'#ff6b6b':'#fff'}" stroke="#000" stroke-opacity=".25" stroke-width="3" paint-order="stroke" opacity="${f1(Math.max(0,1-f.t))}">${f.txt}</text>`;}
