@@ -634,7 +634,7 @@ function viewHome(){
   const sh=cur();sel=sh.id;
   const adult=isAdult(sh),b=BREEDS[sh.breed];
   const logs=(sh.log||[]).slice(0,3);
-  return `${storiesRow()}<div class="strip">${S.sheep.map(s=>`<button class="av ${s.id===sh.id?'on':''}" onclick="sel=${s.id};render()"><div class="ring" data-mini="${s.id}">${miniSVG(P(s),s.breed,s.wool)}</div><i data-dot="${s.id}"></i><span>${esc(s.name)}</span></button>`).join('')}
+  return `<div class="strip">${storyBtn()}${S.sheep.map(s=>`<button class="av ${s.id===sh.id?'on':''}" onclick="sel=${s.id};render()"><div class="ring" data-mini="${s.id}">${miniSVG(P(s),s.breed,s.wool)}</div><i data-dot="${s.id}"></i><span>${esc(s.name)}</span></button>`).join('')}
      <button class="av add" onclick="setTab('shop')"><div class="ring">${icon('plus',26)}</div><span class="mut">Купить</span></button></div>
    <div class="stage"><div class="sc" data-live="${sh.id}" onclick="pet(${sh.id},event)"></div>
      <div class="glass tag" onclick="event.stopPropagation();openPassport(${sh.id})"><b>${esc(sh.name)}</b><small>${b.name}</small><span class="ptag">${icon('card',13)}${passFmt(sh.pass.no)}</span></div>
@@ -1128,22 +1128,18 @@ const STORIES=[
   {id:'night',title:'Вечер',time:'неделю назад',slides:[
     {scene:'sleep',rams:[R(.9,'hissar',150,'sleep'),R(.5,'merino',260,'sleep')],text:'Отара в загоне. Спокойной ночи!'}]}
 ];
-function myStories(){ // личная история о каждом барашке, обновляется каждый игровой день
-  return S.sheep.map(sh=>{const a=activity(sh),p=P(sh),st=STAGES[stageIdx(sh)];
-    return{id:'my'+sh.id+'_'+Math.floor(S.t),mine:sh.id,title:sh.name,time:'сегодня',slides:[
-      {scene:a.k,rams:[R(p,sh.breed,190,poseFor(a.k,0,p).pose,1,sh.wool)],tag:'Ваш барашек',text:`${sh.name} сейчас: ${a.label.toLowerCase()}. ${st.name}, ${kgOf(sh)} кг, ${Math.floor(sh.grow)} дн.`},
-      {scene:woolReady(sh)?'shed':'graze',rams:[R(p,sh.breed,190,woolReady(sh)?'stand':'walk',1,sh.wool)],text:woolReady(sh)?'Шерсть отросла — можно стричь! Загляните в раздел «Стрижка».':`Шерсть отросла на ${Math.round(clamp(sh.wool)*100)}%. Корма хватит на ${Math.ceil(sh.feed)} дн.`},
-      (()=>{const j=vaccDue(sh),done=VACC.filter((_,k)=>(sh.vacc||{})[k]).length;return{scene:'eat',rams:[R(p,sh.breed,190,'eat',1,sh.wool)],tag:'Здоровье',text:j>=0?`Ветеринар ждёт: пора делать прививку «${VACC[j].name}».`:`Сделано прививок: ${done} из ${VACC.length}. ${sh.name} здоров и хорошо ест.`};})()]};});
-}
-const allStories=()=>[...myStories(),...STORIES];
+// Одна история «Фермер»: всё, что фермер снял (отара, пастбище, стрижка, окот…), идёт подряд
+const FARM_STORY={id:'farm'+STORIES.reduce((n,s)=>n+s.slides.length,0),title:'Фермер',slides:STORIES.flatMap(s=>s.slides.map(sl=>({...sl,time:s.time})))};
+const allStories=()=>[FARM_STORY];
 function storySVG(sl,thumb){
   const r=sl.rams.map(o=>drawRam(o.p,{breed:o.breed,pose:o.pose,t:1.2,x:o.x,y:GY,face:o.face,wool:o.wool,seed:o.x}));
   return `<svg viewBox="${thumb?'90 120 180 120':'0 0 360 270'}">${bg(sl.scene)}${r.map(x=>x.svg).join('')}${sl.scene==='sleep'?'<rect width="360" height="270" fill="#141a45" opacity=".2"/>':''}</svg>`;
 }
-function storiesRow(){
+function storyBtn(){
   S.seen=S.seen||{};
-  return `<div class="stories">${allStories().map((s,i)=>`<button class="st ${S.seen[s.id]?'seen':''}" onclick="openStory(${i})"><span class="rg"><div>${storySVG(s.slides[0],1)}</div></span><span>${esc(s.title)}</span></button>`).join('')}</div>`;
+  return allStories().map((s,i)=>`<button class="st ${S.seen[s.id]?'seen':''}" onclick="openStory(${i})"><span class="rg"><div>${storySVG(s.slides[0],1)}</div></span><span>${esc(s.title)}</span></button>`).join('');
 }
+const storiesRow=()=>`<div class="stories">${storyBtn()}</div>`;
 let SV=null;
 function openStory(i){
   const list=allStories();SV={list,i,k:0,start:performance.now(),pause:0,ps:0};
@@ -1157,7 +1153,7 @@ function storyShow(){
   const s=SV.list[SV.i],sl=s.slides[SV.k];S.seen[s.id]=1;save();
   const liked=(S.likes||{})[s.id];
   $('#sv').innerHTML=`<div class="in"><div class="bars">${s.slides.map((_,j)=>`<i><b style="width:${j<SV.k?100:0}%"></b></i>`).join('')}</div>
-   <div class="hd"><span class="av2">${s.mine?miniSVG(P(S.sheep.find(x=>x.id===s.mine)),S.sheep.find(x=>x.id===s.mine).breed,.7):$('#mark').innerHTML}</span><div><b>${s.mine?esc(s.title):'Ферма · Барашки'}</b><small>${s.time}</small></div><button onclick="closeStory()">${icon('x',24)}</button></div>
+   <div class="hd"><span class="av2">${s.mine?miniSVG(P(S.sheep.find(x=>x.id===s.mine)),S.sheep.find(x=>x.id===s.mine).breed,.7):$('#mark').innerHTML}</span><div><b>${s.mine?esc(s.title):'Ферма · Барашки'}</b><small>${sl.time||s.time}</small></div><button onclick="closeStory()">${icon('x',24)}</button></div>
    <div class="pic">${storySVG(sl)}</div>
    <div class="cap">${sl.tag?`<span class="tg">${sl.tag}</span><br>`:''}${esc(sl.text)}</div>
    <div class="act2"><button class="${liked?'on':''}" onclick="likeStory(this)">${icon('heart',20)}${liked?'Нравится':'Нравится'}</button>${s.mine?`<button onclick="closeStory();sel=${s.mine};setTab('home')">${icon('home',20)}К барашку</button>`:''}</div></div>`;
